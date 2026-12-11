@@ -1,107 +1,117 @@
-import { useRef, useState } from 'react'
-import { isFree, MAX_NIGHTS, nightlyRate, pounds } from '../lib/booking.js'
-import { addDays, addMonths, eachNight, longDate, monthGrid, monthName, nightsBetween } from '../lib/dates.js'
+import { useEffect, useId, useRef, useState } from 'react'
+import { addDays, addMonths, daysBetween, firstOfMonth, formatLongDay, formatMonth, weekday } from '../lib/time.js'
 
-const DAYS = [['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday'], ['Su', 'Sunday']]
+const HEAD = [
+  ['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'],
+  ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday'],
+]
+const mondayIndex = (key) => (weekday(key) + 6) % 7
+
+function sameDayNextMonth(key, n) {
+  const first = addMonths(key, n)
+  const length = daysBetween(first, addMonths(first, 1))
+  return addDays(first, Math.min(Number(key.slice(8)) - 1, length - 1))
+}
 
 /**
- * A date-range picker. One tab stop; arrow keys move by day and week, Page Up and Page Down by
- * month. A date cannot be picked as a departure if a night before it is taken.
+ * A month for choosing an arrival and then a departure. The grid is one tab stop: arrow keys move
+ * by day and week, Home and End to the ends of the week, Page Up and Page Down by month.
+ * `blocked(key)` gives the reason a date cannot be chosen now, or an empty string.
  */
-export default function Calendar({ room, from, to, onChange, minDate }) {
-  const [view, setView] = useState((from ?? minDate).slice(0, 7))
-  const [focus, setFocus] = useState(from ?? minDate)
+export default function Calendar({ today, from, to, blocked, onPick }) {
+  const [focus, setFocus] = useState(from ?? today)
+  const [month, setMonth] = useState(firstOfMonth(from ?? today))
   const grid = useRef(null)
-  const picking = Boolean(from && !to)
-  const lastView = addMonths(minDate.slice(0, 7), 11)
+  const moved = useRef(false)
+  const caption = useId()
 
-  const blocked = (date) => {
-    if (date < minDate) return true
-    if (picking && date > from) {
-      const n = nightsBetween(from, date)
-      return n > MAX_NIGHTS || eachNight(from, date).some((d) => !isFree(room, d))
-    }
-    return !isFree(room, date)
+  useEffect(() => {
+    if (!moved.current) return
+    moved.current = false
+    grid.current?.querySelector(`[data-key="${focus}"]`)?.focus()
+  }, [focus, month])
+
+  const go = (key, move = true) => {
+    const k = daysBetween(today, key) < 0 ? today : key
+    moved.current = move
+    setFocus(k)
+    setMonth(firstOfMonth(k))
   }
 
-  const pick = (date) => {
-    if (blocked(date)) return
-    if (picking && date > from) onChange({ from, to: date })
-    else onChange({ from: date, to: null })
-  }
-
-  const move = (date) => {
-    if (date < minDate || date.slice(0, 7) > lastView) return
-    setFocus(date)
-    setView(date.slice(0, 7))
-    requestAnimationFrame(() => grid.current?.querySelector(`[data-date="${date}"]`)?.focus())
-  }
-
-  const shiftMonth = (date, n) => {
-    const ym = addMonths(date.slice(0, 7), n)
-    const target = `${ym}-${date.slice(8)}`
-    const last = addDays(`${addMonths(ym, 1)}-01`, -1)
-    return target > last ? last : target
-  }
-
-  const onKeyDown = (e) => {
+  const onKey = (e) => {
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]
-    if (step) move(addDays(focus, step))
-    else if (e.key === 'PageUp') move(shiftMonth(focus, -1))
-    else if (e.key === 'PageDown') move(shiftMonth(focus, 1))
+    let next
+    if (step) next = addDays(focus, step)
+    else if (e.key === 'Home') next = addDays(focus, -mondayIndex(focus))
+    else if (e.key === 'End') next = addDays(focus, 6 - mondayIndex(focus))
+    else if (e.key === 'PageUp') next = sameDayNextMonth(focus, -1)
+    else if (e.key === 'PageDown') next = sameDayNextMonth(focus, 1)
     else return
     e.preventDefault()
+    go(next)
   }
 
-  const go = (n) => {
-    const ym = addMonths(view, n)
-    setView(ym)
-    setFocus(`${ym}-01` < minDate ? minDate : `${ym}-01`)
+  const first = month
+  const length = daysBetween(first, addMonths(first, 1))
+  const lead = mondayIndex(first)
+  const weeks = Math.ceil((lead + length) / 7)
+  const stop = firstOfMonth(focus) === month ? focus : daysBetween(today, first) > 0 ? first : today
+  const canGoBack = daysBetween(firstOfMonth(today), first) > 0
+
+  const cell = (i) => {
+    const key = addDays(first, i - lead)
+    if (firstOfMonth(key) !== month) return <td key={i} />
+    const past = daysBetween(today, key) < 0
+    const reason = past ? 'in the past' : blocked(key)
+    const ends = key === from ? 'arrival' : key === to ? 'departure' : ''
+    const between = from && to && daysBetween(from, key) > 0 && daysBetween(key, to) > 0
+    const cls = ['calendar__day', ends && `calendar__day--${ends}`, between && 'calendar__day--between', key === today && 'calendar__day--today', reason && 'calendar__day--blocked']
+    return (
+      <td key={i} role="gridcell">
+        <button
+          type="button"
+          data-key={key}
+          className={cls.filter(Boolean).join(' ')}
+          tabIndex={key === stop ? 0 : -1}
+          aria-label={[formatLongDay(key), ends, between && 'staying', reason].filter(Boolean).join(', ')}
+          aria-pressed={Boolean(ends)}
+          aria-disabled={Boolean(reason)}
+          onClick={() => {
+            go(key, false)
+            if (!reason) onPick(key)
+          }}
+        >
+          {Number(key.slice(8))}
+        </button>
+      </td>
+    )
   }
 
   return (
-    <div className="cal">
-      <div className="cal__head">
-        <button type="button" onClick={() => go(-1)} disabled={view <= minDate.slice(0, 7)} aria-label="Previous month">←</button>
-        <h3 aria-live="polite">{monthName(view)}</h3>
-        <button type="button" onClick={() => go(1)} disabled={view >= lastView} aria-label="Next month">→</button>
+    <div className="calendar">
+      <div className="calendar__bar">
+        <button type="button" className="calendar__nav" disabled={!canGoBack} onClick={() => go(addMonths(month, -1), false)}>
+          <span aria-hidden="true">←</span> <span className="visually-hidden">Previous month</span>
+        </button>
+        <p id={caption} className="calendar__month" aria-live="polite">{formatMonth(month)}</p>
+        <button type="button" className="calendar__nav" onClick={() => go(addMonths(month, 1), false)}>
+          <span className="visually-hidden">Next month</span> <span aria-hidden="true">→</span>
+        </button>
       </div>
-      <table ref={grid} role="grid" aria-label={monthName(view)} onKeyDown={onKeyDown}>
+      <table className="calendar__grid" role="grid" aria-labelledby={caption} ref={grid} onKeyDown={onKey}>
         <thead>
-          <tr>{DAYS.map(([s, l]) => <th key={l} scope="col"><abbr title={l}>{s}</abbr></th>)}</tr>
+          <tr>
+            {HEAD.map(([short, long]) => (
+              <th key={short} scope="col" abbr={long}>{short}</th>
+            ))}
+          </tr>
         </thead>
         <tbody>
-          {monthGrid(view).map((week) => (
-            <tr key={week.find(Boolean)}>
-              {week.map((date, i) => {
-                if (!date) return <td key={`x${i}`} />
-                const off = blocked(date)
-                const edge = date === from || date === to
-                const inside = from && to && date > from && date < to
-                return (
-                  <td key={date} role="gridcell" aria-selected={edge || Boolean(inside)}
-                    className={`${edge ? 'is-edge' : ''} ${inside ? 'is-inside' : ''} ${date === from && to ? 'is-from' : ''} ${date === to ? 'is-to' : ''}`}>
-                    <button type="button" data-date={date} aria-disabled={off}
-                      tabIndex={date === focus ? 0 : -1} onFocus={() => setFocus(date)}
-                      onClick={() => pick(date)}>
-                      <span className="sr">
-                        {longDate(date)}{off ? ', not available' : picking && date > from ? ', departure' : `, ${pounds(nightlyRate(room, date))}`}
-                      </span>
-                      <span aria-hidden="true">{Number(date.slice(8))}</span>
-                      <small aria-hidden="true">{off || edge || inside ? '' : pounds(nightlyRate(room, date))}</small>
-                    </button>
-                  </td>
-                )
-              })}
-            </tr>
+          {Array.from({ length: weeks }, (_, w) => (
+            <tr key={w}>{Array.from({ length: 7 }, (_, d) => cell(w * 7 + d))}</tr>
           ))}
         </tbody>
       </table>
-      <p className="cal__hint" role="status">
-        {!from && 'Choose your arrival day.'}
-        {picking && `Arriving ${longDate(from)}. Now choose your departure day.`}
-        {from && to && `${nightsBetween(from, to)} night${nightsBetween(from, to) > 1 ? 's' : ''}: ${longDate(from)} to ${longDate(to)}.`}
-      </p>
     </div>
   )
 }

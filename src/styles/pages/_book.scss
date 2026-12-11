@@ -1,51 +1,308 @@
-@use '../abstracts' as *;
+@use '../abstracts/tokens' as t;
+@use '../abstracts/mixins' as m;
 
-.book {
-  display: grid;
-  gap: s(6);
-
-  &__main { min-width: 0; }
-
-  form h2 { font-size: fluid(24, 32); margin-bottom: s(4); }
-
-  @include up(desktop) { grid-template-columns: 1fr 21rem; gap: s(8); }
-}
-
-// the steps really are a sequence, so they are numbered
 .steps {
-  counter-reset: step;
   display: flex;
   flex-wrap: wrap;
-  gap: s(2) s(5);
-  margin-block: s(4) s(5);
-  color: var(--ink-2);
+  gap: 0.5rem 1.5rem;
+  padding: 0;
+  margin: 1.5rem 0 2rem;
+  list-style: none;
 
-  li { counter-increment: step; display: flex; gap: s(2); }
+  &__step {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+    color: var(--ink-2);
+    font-weight: 600;
 
-  li::before { content: counter(step); font-family: var(--mono); }
+    &--now {
+      color: var(--ink);
+      font-weight: 800;
+    }
+  }
 
-  [aria-current] { color: var(--ink); font-weight: 600; }
+  &__n {
+    display: grid;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1.5px solid var(--line-2);
+    border-radius: 50%;
+    font-family: t.font('mono');
+    font-size: 0.85rem;
+    place-items: center;
+  }
 
-  button { padding: 0; text-decoration: underline; text-underline-offset: 0.2em; }
+  &__step--now &__n,
+  &__step--done &__n {
+    border-color: var(--sea);
+    background: var(--sea);
+    color: var(--sea-ink);
+  }
+
+  &__go {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sea);
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 }
 
-.bill {
-  background: var(--floor);
-  padding: s(5);
-  align-self: start;
-  font-variant-numeric: tabular-nums;
+.book {
+  &__body {
+    display: grid;
+    gap: 2rem;
 
-  h2 { font-size: 1.7rem; margin-bottom: s(3); }
+    @include m.above('lg') {
+      grid-template-columns: minmax(0, 1.7fr) minmax(16rem, 1fr);
+      align-items: start;
+    }
+  }
 
-  li,
-  &__total { display: flex; justify-content: space-between; gap: s(4); padding-block: s(1); }
+  &__hint,
+  &__note {
+    color: var(--ink-2);
+  }
 
-  li span:last-child,
-  &__total b { font-family: var(--mono); white-space: nowrap; }
+  &__problem {
+    color: var(--alert);
+    font-weight: 700;
+  }
 
-  &__total { border-top: 1px solid var(--ink-2); margin-top: s(3); padding-top: s(3); font-size: 1.15rem; }
+  &__chosen {
+    font-weight: 700;
+  }
 
-  &__small { color: var(--ink-2); font-size: 0.9rem; }
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
 
-  @include up(desktop) { position: sticky; top: s(5); }
+  .tide-curve {
+    margin: 1rem 0 1.5rem;
+  }
+}
+
+.calendar {
+  max-width: 26rem;
+  margin: 1rem 0;
+
+  &__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__month {
+    margin: 0;
+    font-family: t.font('display');
+    font-size: 1.3rem;
+    font-weight: 600;
+  }
+
+  &__nav {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1.5px solid var(--line-2);
+    border-radius: 50%;
+    background: var(--card);
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  &__grid {
+    width: 100%;
+    margin-top: 0.75rem;
+    border-collapse: separate;
+    border-spacing: 3px;
+
+    th {
+      color: var(--ink-2);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    td {
+      padding: 0;
+    }
+  }
+
+  &__day {
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    background: var(--card);
+    font-family: t.font('mono');
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--sea);
+    }
+
+    &--today {
+      border-color: var(--line-2);
+    }
+
+    &--blocked {
+      background: transparent;
+      color: var(--ink-2);
+      text-decoration: line-through;
+      cursor: not-allowed;
+
+      &:hover {
+        border-color: transparent;
+      }
+    }
+
+    &--between {
+      background: color-mix(in srgb, var(--sea) 18%, var(--card));
+    }
+
+    &--arrival,
+    &--departure {
+      background: var(--sea);
+      color: var(--sea-ink);
+      text-decoration: none;
+    }
+  }
+}
+
+.choices {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  margin: 1.25rem 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.6rem;
+    font-family: t.font('display');
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+}
+
+.choice {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.9rem 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  cursor: pointer;
+
+  &:has(input:checked) {
+    border-color: var(--sea);
+    box-shadow: inset 0 0 0 1px var(--sea);
+  }
+
+  &:has(input:focus-visible) {
+    @include m.focus-ring;
+  }
+
+  input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--sea);
+  }
+
+  input:focus-visible {
+    outline: none;
+  }
+
+  &__text {
+    display: grid;
+    flex: 1;
+    color: var(--ink-2);
+    font-size: 0.95rem;
+  }
+
+  &__title {
+    color: var(--ink);
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  &__price {
+    font-family: t.font('mono');
+    font-weight: 500;
+  }
+
+  &--room .room-view {
+    flex: none;
+    width: 5.5rem;
+    border-radius: 8px;
+
+    @include m.below('sm') {
+      display: none;
+    }
+  }
+}
+
+.summary {
+  position: sticky;
+  top: 5rem;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+
+  &__title {
+    font-size: 1.3rem;
+  }
+
+  &__room {
+    margin-bottom: 0.2rem;
+    font-weight: 700;
+  }
+
+  &__lines {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+
+    th,
+    td {
+      padding: 0.35rem 0;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+
+    th {
+      font-weight: 500;
+    }
+
+    td {
+      font-family: t.font('mono');
+      text-align: right;
+    }
+
+    tfoot th,
+    tfoot td {
+      border: 0;
+      padding-top: 0.7rem;
+      font-weight: 800;
+    }
+  }
+}
+
+.booked {
+  .facts {
+    max-width: 44rem;
+  }
 }

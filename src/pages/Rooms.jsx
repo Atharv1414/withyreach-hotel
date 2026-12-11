@@ -1,69 +1,85 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import RoomPlan from '../components/RoomPlan.jsx'
-import { area, rooms } from '../data/rooms.js'
-import { pounds } from '../lib/booking.js'
-import { useTitle } from '../lib/useTitle.js'
+import RoomView from '../components/RoomView.jsx'
+import { rooms, VIEWS } from '../data/rooms.js'
+import useNow from '../hooks/useNow.js'
+import useTitle from '../hooks/useTitle.js'
+import { money } from '../lib/booking.js'
 
-const SORTS = {
-  price: ['Price', (a, b) => a.rate - b.rate],
-  size: ['Size', (a, b) => area(b) - area(a)],
+/** Filters live in the address, so a filtered list can be shared and survives a reload. */
+export function filterRooms(list, params) {
+  const guests = Number(params.get('guests')) || 1
+  const view = params.get('view')
+  return list.filter((r) =>
+    r.sleeps >= guests &&
+    (!VIEWS[view] || r.faces === view) &&
+    (params.get('dog') !== '1' || r.dog) &&
+    (params.get('stepfree') !== '1' || r.stepFree))
 }
 
 export default function Rooms() {
   useTitle('Rooms')
-  // filters live in the address, so a filtered list can be shared and Back works
+  const now = useNow()
   const [params, setParams] = useSearchParams()
-  const guests = Number(params.get('guests') ?? 1)
-  const bath = params.get('bath') === '1'
-  const sort = params.get('sort') in SORTS ? params.get('sort') : 'price'
-  const shown = rooms.filter((r) => r.sleeps >= guests && (!bath || r.bath)).sort(SORTS[sort][1])
+  const shown = filterRooms(rooms, params)
 
-  const set = (key, value) => {
+  const set = (name, value) => {
     const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
+    if (value) next.set(name, value)
+    else next.delete(name)
     setParams(next, { replace: true })
   }
 
   return (
-    <div className="page wrap">
+    <div className="wrap page">
       <h1>Rooms</h1>
-      <form className="filters" onSubmit={(e) => e.preventDefault()} aria-label="Filter rooms">
-        <label htmlFor="guests">Guests
-          <select id="guests" value={guests} onChange={(e) => set('guests', e.target.value === '1' ? '' : e.target.value)}>
-            {[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}
+      <p className="page__lede">Seven rooms, each facing the water one way or another. The views below are drawn for the tide right now.</p>
+
+      <form className="filters" aria-label="Filter rooms" onSubmit={(e) => e.preventDefault()}>
+        <label className="field">
+          <span className="field__label">Guests</span>
+          <select value={params.get('guests') ?? ''} onChange={(e) => set('guests', e.target.value)}>
+            <option value="">Any</option>
+            <option value="2">2 or more</option>
+            <option value="3">3 or more</option>
+            <option value="4">4</option>
           </select>
         </label>
-        <label htmlFor="sort">Order by
-          <select id="sort" value={sort} onChange={(e) => set('sort', e.target.value)}>
-            {Object.entries(SORTS).map(([k, [name]]) => <option key={k} value={k}>{name}</option>)}
+        <label className="field">
+          <span className="field__label">View</span>
+          <select value={VIEWS[params.get('view')] ? params.get('view') : ''} onChange={(e) => set('view', e.target.value)}>
+            <option value="">Any</option>
+            {Object.entries(VIEWS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
-        <label className="check" htmlFor="bath">
-          <input id="bath" type="checkbox" checked={bath} onChange={(e) => set('bath', e.target.checked ? '1' : '')} />
-          With a bath
+        <label className="check">
+          <input type="checkbox" checked={params.get('dog') === '1'} onChange={(e) => set('dog', e.target.checked ? '1' : '')} />
+          Dogs welcome
         </label>
-        <p role="status">{shown.length} {shown.length === 1 ? 'room' : 'rooms'}</p>
+        <label className="check">
+          <input type="checkbox" checked={params.get('stepfree') === '1'} onChange={(e) => set('stepfree', e.target.checked ? '1' : '')} />
+          Step-free
+        </label>
       </form>
-      <ul className="room-list">
-        {shown.map((r) => (
-          <li key={r.slug} className="room-row">
-            <Link to={`/rooms/${r.slug}`} className="room-row__plan" tabIndex={-1} aria-hidden="true">
-              <RoomPlan room={r} />
-            </Link>
-            <div className="room-row__text">
-              <h2><Link to={`/rooms/${r.slug}`}>{r.name}</Link></h2>
-              <p>{r.line}</p>
-              <ul className="facts">
-                <li>Sleeps {r.sleeps}</li><li>{area(r)} m²</li><li>{r.floor}</li><li>Faces {r.facing}</li>
-              </ul>
-            </div>
-            <p className="room-row__price"><b>{pounds(r.rate)}</b> a night, from</p>
-          </li>
-        ))}
-      </ul>
-      {shown.length === 0 && (
-        <p className="empty">No room has all of that. <button type="button" className="link" onClick={() => setParams({})}>Clear the filters</button></p>
+
+      <p className="filters__count" role="status">{shown.length === 1 ? '1 room' : `${shown.length} rooms`}</p>
+      {shown.length ? (
+        <ul className="cards">
+          {shown.map((r) => (
+            <li key={r.slug} className="card">
+              <RoomView room={r} at={now} />
+              <h2 className="card__title"><Link to={`/rooms/${r.slug}`}>{r.name}</Link></h2>
+              <p className="card__facts">{VIEWS[r.faces]} · sleeps {r.sleeps} · {r.size} m²</p>
+              <p>{r.blurb}</p>
+              <p className="card__meta">
+                {money(r.price.weekday)} weeknights, {money(r.price.weekend)} Friday and Saturday
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="empty">
+          No room matches all of those. <Link to="/rooms">Clear the filters</Link>
+        </p>
       )}
     </div>
   )

@@ -1,15 +1,23 @@
-// Usage: npm run build, then vite preview on port 4173, then node scripts/screenshots.js <folder>
+// Usage: npm run build && npx vite preview --port 4173, then: node scripts/screenshots.js docs
+// A fixed clock, so the tide in every picture is the same each time they are made.
 import process from 'node:process'
 import { chromium } from '@playwright/test'
-const b = await chromium.launch({ channel: process.env.PW_CHANNEL })
-const H = { day: '2027-04-06T11:00:00Z', dusk: '2027-01-12T16:24:00Z', night: '2027-01-12T22:00:00Z' }
-async function go(name, path, hour, vp, full = false) {
-  const c = await b.newContext({ viewport: vp, reducedMotion: 'reduce' }); const p = await c.newPage()
-  await p.clock.setFixedTime(new Date(H[hour])); await p.goto('http://localhost:4173' + path); await p.waitForTimeout(700)
-  await p.screenshot({ path: `${process.argv[2]}/${name}.png`, fullPage: full }); await c.close()
+
+const out = process.argv[2] ?? 'docs'
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL })
+const NOW = new Date('2027-05-14T07:40:00Z')
+async function shot(name, path, { width = 1280, height = 820, full = false, scheme = 'light', scroll = 0 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 2 })
+  const page = await context.newPage()
+  await page.clock.setFixedTime(NOW)
+  await page.goto(`http://localhost:4173${path}`)
+  await page.waitForTimeout(2600) // let the waves finish rolling in
+  if (scroll) await page.evaluate((y) => window.scrollTo(0, y), scroll)
+  await page.screenshot({ path: `${out}/${name}.png`, fullPage: full })
+  await context.close()
 }
-const D = { width: 1280, height: 800 }, M = { width: 390, height: 844 }
-await go('home-dusk', '/', 'dusk', D, true); await go('home-day', '/', 'day', D); await go('home-night', '/', 'night', M, true)
-await go('rooms', '/rooms', 'day', D); await go('room', '/rooms/abbots-reach', 'day', D); await go('book', '/book?room=the-eel-room', 'day', D)
-await go('around', '/around', 'day', D); await go('eat', '/eat', 'night', D); await go('book-m', '/book', 'day', M, true)
-await b.close()
+await shot('home', '/')
+await shot('tides', '/tides?day=2027-05-14', { scroll: 330 })
+await shot('rooms', '/rooms', { scheme: 'dark' })
+await shot('phone', '/', { width: 390, height: 844, full: true, scheme: 'dark' })
+await browser.close()

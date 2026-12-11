@@ -1,0 +1,72 @@
+// Design tokens. Sass maps are the source; they become custom properties so the dark theme can
+// override them without a second stylesheet.
+@use 'sass:map';
+
+$light: (
+  'paper': #f5f0e7,
+  'paper-2': #ece4d6,
+  'card': #fbf8f2,
+  'ink': #13262b,
+  'ink-2': #4a5b5e,
+  'line': #d5cab8,
+  'line-2': #b3a58f,
+  'sea': #1d5c60,
+  'sea-ink': #fff,
+  'sky': #dbe7e3,
+  'far': #a6bdb9,
+  'mud': #b6a38b,
+  'marsh': #8ea06d,
+  'tuft': #5c7543,
+  'water': #3f8a87,
+  'alert': #a3401c,
+  'ok': #2c6a3c,
+  'focus': #c4581f,
+);
+
+$dark: (
+  'paper': #0d1a1d,
+  'paper-2': #13252a,
+  'card': #112126,
+  'ink': #ebe5da,
+  'ink-2': #a8b6b4,
+  'line': #26393e,
+  'line-2': #3d5359,
+  'sea': #7fc4bb,
+  'sea-ink': #0d1a1d,
+  'sky': #1b3238,
+  'far': #2f4c52,
+  'mud': #4d4134,
+  'marsh': #3e5131,
+  'tuft': #6e8a52,
+  'water': #2b6d6c,
+  'alert': #f0946c,
+  'ok': #8fd19c,
+  'focus': #f2c46d,
+);
+
+// The hero is deep water in both themes.
+$deep: #0f2b30;
+$foam: #7fc4bb;
+$sun: #f2c46d;
+$on-deep: #f3eee4;
+$on-deep-2: #b9cfcb;
+
+$fonts: (
+  'display': ('Fraunces Variable', georgia, serif),
+  'body': ('Manrope Variable', system-ui, sans-serif),
+  'mono': ('IBM Plex Mono', ui-monospace, monospace),
+);
+
+@mixin custom-properties($map) {
+  @each $name, $value in $map {
+    --#{$name}: #{$value};
+  }
+}
+
+@function font($name) {
+  @if not map.has-key($fonts, $name) {
+    @error 'Unknown font #{$name}';
+  }
+
+  @return map.get($fonts, $name);
+}

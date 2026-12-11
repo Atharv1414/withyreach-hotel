@@ -1,79 +1,132 @@
 import { Link } from 'react-router-dom'
-import HourDial from '../components/HourDial.jsx'
-import MarshScene from '../components/MarshScene.jsx'
-import RoomPlan, { PLAN_PAD } from '../components/RoomPlan.jsx'
-import { menu } from '../data/place.js'
+import SloshGauge from '../components/bits/SloshGauge.jsx'
+import Waves from '../components/bits/Waves.jsx'
+import { describe } from '../components/CausewayStatus.jsx'
+import RoomView from '../components/RoomView.jsx'
+import TideCurve from '../components/TideCurve.jsx'
 import { bySlug } from '../data/rooms.js'
-import { pounds } from '../lib/booking.js'
-import { useTitle } from '../lib/useTitle.js'
-import { useHour } from '../state/hour.jsx'
+import useNow from '../hooks/useNow.js'
+import useTitle from '../hooks/useTitle.js'
+import { money } from '../lib/booking.js'
+import { causewayAt, metres, percent, tideDay } from '../lib/tide.js'
+import { dayKey, formatTime } from '../lib/time.js'
 
-const FEATURED = ['abbots-reach', 'withy-boiler', 'peat-cutters'].map(bySlug)
+const FEATURED = ['lookout', 'saltpan', 'oyster-shed'].map((s) => bySlug[s])
 
 export default function Home() {
   useTitle('')
-  const { date, sun } = useHour()
-  const season = menu.find((m) => m.months.includes(date.getMonth() + 1))
+  const now = useNow()
+  const today = tideDay(dayKey(now))
+  const state = causewayAt(now)
+  const status = describe(now)
+
   return (
     <>
       <section className="hero">
-        <MarshScene />
-        <div className="hero__in">
-          <h1>Six rooms at the edge of the water</h1>
-          <HourDial />
+        <Waves
+          className="hero__waves"
+          lineColor="#7fc4bb"
+          accentColor="#f2c46d"
+          rotation={90}
+          spacing={16}
+          amplitude={22}
+          speed={0.35}
+          twist={0.6}
+          mouseStrength={0.45}
+          clickRipple={false}
+          fade={0.5}
+          opacity={0.32}
+        />
+        <div className="hero__inner">
+          <div className="hero__copy">
+            <p className="hero__kicker">A seven-room inn on a tidal island</p>
+            <h1>Twice a day, the sea closes the road.</h1>
+            <p className="hero__lede">
+              Withyreach stands on a low island off the Essex coast. You drive over on a Roman causeway while the
+              tide is out. When it comes back in, the island and the evening are yours.
+            </p>
+            <div className="hero__actions">
+              <Link className="button button--light" to="/book">Book a room</Link>
+              <Link className="button button--ghost" to="/tides">Tide times</Link>
+            </div>
+          </div>
+          <aside className="gauge-card" aria-labelledby="gauge-title">
+            <h2 id="gauge-title" className="gauge-card__title">At the causeway now</h2>
+            <div className="gauge-card__body">
+              <SloshGauge
+                value={Math.round(percent(state.height))}
+                showValue={false}
+                ticks={6}
+                width={74}
+                height={168}
+                radius={18}
+                liquidColor="#7fc4bb"
+                glassColor="#14373d"
+                ariaLabel="Water level at the causeway"
+                valueText={`${metres(state.height)} above chart datum`}
+              />
+              <div>
+                <p className="gauge-card__height">{metres(state.height)}</p>
+                <p className="gauge-card__trend">{state.rising ? 'and rising' : 'and falling'}</p>
+                <p className={`gauge-card__state${status.open ? ' gauge-card__state--open' : ''}`}>{status.head}</p>
+                <p className="gauge-card__sub">{status.sub}</p>
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
 
-      <section className="lead wrap">
-        <p className="lead__text">
-          Withyreach was a willow works. Baskets left here by flat-bottomed boat until 1931. Now it
-          is a small hotel on the Somerset Levels, where the fields lie lower than a spring
-          tide and the evenings belong to the starlings.
-        </p>
-        <dl className="almanac">
-          <div><dt>Sunrise today</dt><dd>{sun.rise}</dd></div>
-          <div><dt>Sunset today</dt><dd>{sun.set}</dd></div>
-          <div><dt>Height above sea</dt><dd>3.1 m</dd></div>
-          <div><dt>Flood line, 2014</dt><dd>1.42 m</dd></div>
-        </dl>
+      <section className="band" aria-labelledby="today-title">
+        <div className="wrap">
+          <div className="band__head">
+            <h2 id="today-title">The causeway today</h2>
+            <Link to="/tides">Two weeks of crossings</Link>
+          </div>
+          <TideCurve day={today} now={now} compact />
+          <ul className="crossings">
+            {today.windows.length ? today.windows.map((w) => (
+              <li key={w.opens} className={w.short ? 'crossings__item crossings__item--short' : 'crossings__item'}>
+                <span className="crossings__time">{formatTime(w.opens)}–{formatTime(w.closes)}</span>
+                {w.short ? 'Too short to cross: the boat runs' : 'Clear to cross'}
+              </li>
+            )) : <li className="crossings__item">No clear crossing today. The boat runs at every high water.</li>}
+          </ul>
+        </div>
       </section>
 
-      <section className="rooms-strip wrap">
-        <div className="section-head">
-          <h2>Rooms, drawn to scale</h2>
-          <Link className="link" to="/rooms">All six rooms</Link>
+      <section className="wrap section" aria-labelledby="rooms-title">
+        <div className="band__head">
+          <h2 id="rooms-title">Three of the seven rooms</h2>
+          <Link to="/rooms">See every room</Link>
         </div>
-        <ul className="strip">
+        <ul className="cards">
           {FEATURED.map((r) => (
-            <li key={r.slug} className="strip__item" style={{ '--span': r.w + PLAN_PAD * 2 }}>
-              <Link to={`/rooms/${r.slug}`}>
-                <RoomPlan room={r} />
-                <span className="strip__name">{r.name}</span>
-                <span className="strip__meta">Sleeps {r.sleeps}, from {pounds(r.rate)}</span>
-              </Link>
+            <li key={r.slug} className="card">
+              <RoomView room={r} at={now} />
+              <h3 className="card__title"><Link to={`/rooms/${r.slug}`}>{r.name}</Link></h3>
+              <p>{r.blurb}</p>
+              <p className="card__meta">From {money(r.price.weekday)} a night · sleeps {r.sleeps}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="table-band">
-        <div className="wrap table-band__in">
-          <div>
-            <h2>{season.season} at the long table</h2>
-            <p>One table, sixteen chairs, whatever is ready. Supper is at half past seven, or half an hour after sunset in winter, when everyone comes in from the hide at once.</p>
-            <Link className="button" to="/eat">See the year’s menus</Link>
-          </div>
-          <ul className="dishes">
-            {season.dishes.map(([name, price]) => (
-              <li key={name}><span>{name}</span><b>{pounds(price)}</b></li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="closing wrap">
-        <h2>Come for the evening. Stay for the morning after.</h2>
-        <Link className="button button--large" to="/book">Check dates</Link>
+      <section className="wrap section how" aria-labelledby="how-title">
+        <h2 id="how-title">How the island works</h2>
+        <ol className="how__list">
+          <li>
+            <h3>Cross when it is clear</h3>
+            <p>The road is clear for a few hours around most low waters. Every booking shows the crossing for your arrival day.</p>
+          </li>
+          <li>
+            <h3>Or come by boat</h3>
+            <p>On the few days the tide never drops far enough, or if you are late, our boat meets you at the hard on the mainland.</p>
+          </li>
+          <li>
+            <h3>Then stay put</h3>
+            <p>Once the water is back over the road, nobody arrives and nobody leaves. Supper is at eight.</p>
+          </li>
+        </ol>
       </section>
     </>
   )

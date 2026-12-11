@@ -1,31 +1,21 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
+import CausewayStatus from './CausewayStatus.jsx'
 import Mark from './Mark.jsx'
 
-const LINKS = [['/rooms', 'Rooms'], ['/eat', 'Eat'], ['/around', 'Around']]
-
 export default function Header() {
-  const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
-  useEffect(() => setOpen(false), [pathname])
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
   return (
-    <header className={`header ${pathname === '/' ? 'header--over' : ''} ${open ? 'is-open' : ''}`}>
-      <div className="header__in">
-        <Link className="header__brand" to="/"><Mark />Withyreach</Link>
-        <button className="header__toggle" type="button" aria-expanded={open} aria-controls="nav"
-          onClick={() => setOpen(!open)}>
-          {open ? 'Close' : 'Menu'}
-        </button>
-        <nav id="nav" className="header__nav" aria-label="Main">
-          {LINKS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
-          <Link className="button button--small" to="/book">Book</Link>
+    <header className="header">
+      <div className="header__inner">
+        <Link className="header__brand" to="/">
+          <Mark />
+          <span>Withyreach</span>
+        </Link>
+        <nav className="header__nav" aria-label="Main">
+          <NavLink to="/rooms">Rooms</NavLink>
+          <NavLink to="/tides">Tides</NavLink>
+          <NavLink to="/book" className="header__book">Book</NavLink>
         </nav>
+        <CausewayStatus />
       </div>
     </header>
   )

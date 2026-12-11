@@ -1,70 +1,122 @@
-// Prices and availability. Availability is generated from a hash of room and date, so the demo
-// needs no server, every visitor sees the same calendar, and the tests can rely on it.
-import { eachNight, month, nightsBetween, weekday } from './dates.js'
+// Booking rules. Availability is invented but stable: a hash of the room and the night, busier at
+// weekends. A stay is a set of nights from the arrival date up to, not including, departure.
+import { addDays, daysBetween, formatDay, midnight, weekday } from './time.js'
+import { tideDay } from './tide.js'
 
 export const MAX_NIGHTS = 14
-const MURMURATION = [11, 12, 1, 2] // starling season: the busy time here, unlike most hotels
-const SUMMER = [6, 7, 8]
+export const BOOK_AHEAD = 300
+export const MAX_GUESTS = 4
+/** Rooms are ready from 14:00, and the island takes no new arrivals after 22:00. */
+export const CHECK_IN = { from: 14, until: 22 }
 
-export function nightlyRate(room, date) {
-  let rate = room.rate
-  if (MURMURATION.includes(month(date))) rate *= 1.15
-  else if (SUMMER.includes(month(date))) rate *= 1.1
-  if (weekday(date) === 4 || weekday(date) === 5) rate *= 1.2 // Friday and Saturday nights
-  return Math.round(rate / 5) * 5
-}
+export const EXTRAS = [
+  { id: 'supper', name: 'Supper on the night you arrive', price: 34, per: 'guest' },
+  { id: 'flask', name: 'Breakfast in a flask, for an early crossing home', price: 9, per: 'guest' },
+  { id: 'dog', name: 'A dog: bed, bowls and towels', price: 20, per: 'stay', needs: 'dog' },
+]
 
 function hash(text) {
-  let h = 2166136261
-  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
-  h ^= h >>> 15
-  h = Math.imul(h, 2246822507)
-  return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return h >>> 0
 }
 
-export function isFree(room, date) {
-  // stays run in blocks of three days, so gaps look like real bookings and not confetti
-  const block = Math.floor(nightsBetween('2020-01-01', date) / 3)
-  const busy = weekday(date) >= 4 && weekday(date) <= 5 ? 0.42 : 0.24
-  return hash(`${room.slug}:${block}`) > busy
+export const isWeekendNight = (key) => weekday(key) === 5 || weekday(key) === 6
+
+export const isTaken = (room, key) => hash(`${room.slug}:${key}`) / 2 ** 32 < (isWeekendNight(key) ? 0.5 : 0.27)
+
+export function nights(from, to) {
+  const out = []
+  for (let k = from; k < to; k = addDays(k, 1)) out.push(k)
+  return out
 }
 
-export function stayProblem(room, from, to, guests) {
-  if (!from || !to) return 'Choose your arrival and departure dates.'
-  const nights = nightsBetween(from, to)
-  if (nights < 1) return 'Departure must be after arrival.'
-  if (nights > MAX_NIGHTS) return `The longest stay we book online is ${MAX_NIGHTS} nights.`
-  if (guests > room.sleeps) return `${room.name} sleeps ${room.sleeps}.`
-  const taken = eachNight(from, to).find((d) => !isFree(room, d))
-  if (taken) return 'One of those nights is already taken.'
+export const nightPrice = (room, key) => (isWeekendNight(key) ? room.price.weekend : room.price.weekday)
+
+export function bookable(key, today) {
+  const ahead = daysBetween(today, key)
+  return ahead >= 0 && ahead <= BOOK_AHEAD
+}
+
+/** Why a stay cannot be booked, or null if it can. */
+export function stayProblem(room, from, to, today) {
+  if (!from || !to) return 'Choose an arrival and a departure date.'
+  if (!bookable(from, today)) return 'Arrival must be between today and 300 days ahead.'
+  const list = nights(from, to)
+  if (!list.length) return 'Departure must be after arrival.'
+  if (list.length > MAX_NIGHTS) return `Stays are at most ${MAX_NIGHTS} nights.`
+  if (room) {
+    const taken = list.find((k) => isTaken(room, k))
+    if (taken) return `${room.name} is taken on the night of ${formatDay(taken)}.`
+  }
+  if (list.length === 1 && weekday(from) === 6) return 'A Saturday night is part of a stay of two nights or more.'
   return null
 }
 
-export const EXTRAS = [
-  { id: 'supper', name: 'Supper on arrival', price: 42, per: 'guest' },
-  { id: 'hide', name: 'Dawn at the bird hide, with a guide', price: 28, per: 'guest' },
-  { id: 'dog', name: 'A dog', price: 20, per: 'stay' },
-]
-
-export function quote(room, from, to, guests, extras = []) {
-  const nights = eachNight(from, to).map((date) => ({ date, rate: nightlyRate(room, date) }))
-  const roomTotal = nights.reduce((s, n) => s + n.rate, 0)
-  const longStay = nights.length >= 4 ? Math.round(roomTotal * 0.1) : 0
-  const lines = EXTRAS.filter((e) => extras.includes(e.id)).map((e) => ({
-    ...e, total: e.per === 'guest' ? e.price * guests : e.price,
-  }))
-  const total = roomTotal - longStay + lines.reduce((s, l) => s + l.total, 0)
-  return { nights, roomTotal, longStay, lines, total, deposit: Math.round(total * 0.2) }
+/** Rooms that could take this stay for this many guests, cheapest first. */
+export function roomsFor(list, from, to, guests, today) {
+  return list
+    .filter((r) => r.sleeps >= guests && !stayProblem(r, from, to, today))
+    .map((r) => ({ room: r, total: nights(from, to).reduce((t, k) => t + nightPrice(r, k), 0) }))
+    .sort((a, b) => a.total - b.total)
 }
 
-export const pounds = (n) => `£${n.toLocaleString('en-GB')}`
+/** At least one room that sleeps this many is free on the night. */
+export const anyFree = (list, key, guests = 1) => list.some((r) => r.sleeps >= guests && !isTaken(r, key))
 
-export function guestProblems({ name = '', email = '', phone = '' }) {
-  const out = {}
-  if (name.trim().length < 2) out.name = 'Enter the name for the booking.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()))
-    out.email = 'Enter an email address, like ada@example.com.'
-  if (phone.trim() && phone.replace(/\D/g, '').length < 10)
-    out.phone = 'Enter at least 10 digits, or leave this empty.'
-  return out
+export function extrasFor(room) {
+  return EXTRAS.filter((x) => !x.needs || room?.[x.needs])
+}
+
+export function quote(room, { from, to, guests, extras = [] }) {
+  const lines = nights(from, to).map((key) => ({ key, price: nightPrice(room, key), weekend: isWeekendNight(key) }))
+  const added = extrasFor(room)
+    .filter((x) => extras.includes(x.id))
+    .map((x) => ({ id: x.id, name: x.name, amount: x.per === 'guest' ? x.price * guests : x.price }))
+  const total = lines.reduce((t, l) => t + l.price, 0) + added.reduce((t, x) => t + x.amount, 0)
+  return { nights: lines, extras: added, total }
+}
+
+export const money = (n) => `£${n.toLocaleString('en-GB')}`
+
+/**
+ * Crossings a guest could use to arrive: clear windows on the arrival day that are still open
+ * after 14:00 and open before 22:00. If none is long enough, the inn's boat meets them instead.
+ */
+export function arrivalCrossings(key) {
+  const day = tideDay(key)
+  const from = midnight(key) + CHECK_IN.from * 3_600_000
+  const until = midnight(key) + CHECK_IN.until * 3_600_000
+  return day.windows.filter((w) => !w.short && w.closes > from + 30 * 60_000 && w.opens < until)
+}
+
+/** The first good window on the departure morning, if there is one before noon. */
+export function departureCrossing(key) {
+  const noon = midnight(key) + 12 * 3_600_000
+  return tideDay(key).windows.find((w) => !w.short && w.closes > midnight(key) + 7 * 3_600_000 && w.opens < noon) ?? null
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function guestErrors({ name = '', email = '', phone = '' }) {
+  const errors = {}
+  if (name.trim().length < 2) errors.name = 'Enter the name the booking is for.'
+  if (!EMAIL.test(email.trim())) errors.email = 'Enter an email address like name@example.com.'
+  if (phone.trim() && !/^[+()\d\s-]{7,20}$/.test(phone.trim())) errors.phone = 'Enter a phone number, or leave it empty.'
+  return errors
+}
+
+/** A short reference people can read over the phone: no 0, O, 1 or I. */
+export function reference({ room, from, to, email }) {
+  const abc = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+  let n = hash(`${room}|${from}|${to}|${email.trim().toLowerCase()}`)
+  let out = ''
+  for (let i = 0; i < 6; i++) {
+    out += abc[n % abc.length]
+    n = Math.floor(n / abc.length)
+  }
+  return `WR-${out}`
 }

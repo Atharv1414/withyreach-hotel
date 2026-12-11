@@ -1,0 +1,179 @@
+@use '../abstracts/tokens' as t;
+@use '../abstracts/mixins' as m;
+
+.tide-curve {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: t.font('mono');
+  font-size: 11px;
+
+  &__water {
+    fill: color-mix(in srgb, var(--water) 22%, transparent);
+  }
+
+  &__line {
+    fill: none;
+    stroke: var(--sea);
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+  }
+
+  &__window {
+    rect {
+      fill: color-mix(in srgb, var(--ok) 13%, transparent);
+    }
+
+    text {
+      fill: var(--ok);
+      font-weight: 500;
+    }
+
+    &--short rect {
+      fill: color-mix(in srgb, var(--alert) 9%, transparent);
+    }
+
+    &--short text {
+      fill: var(--alert);
+    }
+  }
+
+  &__grid {
+    line {
+      stroke: var(--line);
+      stroke-dasharray: 2 4;
+    }
+
+    text {
+      fill: var(--ink-2);
+    }
+  }
+
+  &__road {
+    stroke: var(--alert);
+    stroke-dasharray: 7 5;
+    stroke-width: 1.5;
+  }
+
+  &__road-label {
+    fill: var(--alert);
+  }
+
+  &__hour {
+    fill: var(--ink-2);
+  }
+
+  &__extreme {
+    circle {
+      fill: var(--paper);
+      stroke: var(--sea);
+      stroke-width: 2;
+    }
+
+    text {
+      fill: var(--ink);
+    }
+  }
+
+  &__now {
+    line {
+      stroke: var(--ink);
+      stroke-width: 1.5;
+    }
+
+    circle {
+      fill: var(--ink);
+    }
+  }
+
+  &__mark {
+    line {
+      stroke: var(--focus);
+      stroke-dasharray: 4 3;
+      stroke-width: 2;
+    }
+
+    circle {
+      fill: var(--focus);
+    }
+  }
+
+  // At phone width the chart is half size, so the words move into the list beside it.
+  @include m.below('md') {
+    font-size: 20px;
+
+    &__window text,
+    &__extreme text,
+    &__road-label,
+    &__hour--minor {
+      display: none;
+    }
+  }
+}
+
+.room-view {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius) var(--radius) 0 0;
+
+  &__sky {
+    fill: var(--sky);
+  }
+
+  &__sun {
+    fill: t.$sun;
+  }
+
+  &__far {
+    fill: var(--far);
+  }
+
+  &__mud {
+    fill: var(--mud);
+  }
+
+  &__water,
+  &__creek {
+    fill: var(--water);
+    opacity: 0.85;
+  }
+
+  &__marsh {
+    fill: var(--marsh);
+  }
+
+  &__tuft {
+    fill: none;
+    stroke: var(--tuft);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+
+  &__post {
+    fill: #5b4a3a;
+  }
+
+  &__boat path:first-child {
+    fill: #a8431f;
+  }
+
+  &__mast {
+    fill: none;
+    stroke: #39403f;
+    stroke-width: 2.5;
+  }
+
+  &__frame {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 7;
+  }
+
+  &__bar {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 3.5;
+  }
+}

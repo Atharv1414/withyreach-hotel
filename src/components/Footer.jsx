@@ -1,19 +1,22 @@
-import { useHour } from '../state/hour.jsx'
+import { Link } from 'react-router-dom'
 
 export default function Footer() {
-  const { sun } = useHour()
   return (
     <footer className="footer">
-      <div className="footer__in">
-        <p className="footer__sun">
-          <span>Sunrise here today</span><b>{sun.rise}</b>
-          <span>Sunset</span><b>{sun.set}</b>
-        </p>
+      <div className="footer__inner">
+        <div>
+          <p className="footer__name">Withyreach</p>
+          <p>The Island, Withy Sands, off the Essex coast</p>
+          <p>Seven rooms, one causeway, two tides a day.</p>
+        </div>
+        <nav aria-label="Footer">
+          <Link to="/rooms">Rooms</Link>
+          <Link to="/tides">Tide times</Link>
+          <Link to="/book">Book a room</Link>
+        </nav>
         <p className="footer__note">
-          Withyreach is not a real hotel. The site is a design and front-end project by{' '}
-          <a href="https://github.com/Atharv1414">Atharv Patil</a>, built with React and SCSS.{' '}
-          <a href="https://github.com/Atharv1414/withyreach-hotel">Read the code</a>. Nothing you
-          enter is sent anywhere.
+          Withyreach is invented, and nothing here is booked or paid for. The tide times come from a made-up model:
+          never use them to cross a real causeway. <a href="https://github.com/Atharv1414/withyreach-hotel">Source code</a>
         </p>
       </div>
     </footer>
